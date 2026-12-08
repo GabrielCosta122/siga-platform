@@ -74,3 +74,4 @@ A segunda etapa foi implementada: consulte [sessão, imóvel ativo e importaçã
 ## Etapa financeira
 
 Após 001, 002 e 003, aplique `supabase/sql/004_financial_sync.sql` uma vez. O checkpoint detalhado e o teste descartável estão em `docs/supabase-financial-sync.md`.
+Depois da 004, aplique `supabase/sql/005_financial_sync_concurrency.sql` uma vez e publique somente a versão atualizada do app, pois a 005 revoga a execução do RPC antigo.

@@ -95,7 +95,7 @@ export type PropertyUpdate = {
   updated_at?: string
 }
 
-export type FinanceSyncRow = { property_id: string; revision: number; updated_at: string }
+export type FinanceSyncRow = { property_id: string; revision: number; last_operation_id: string | null; updated_at: string }
 export type FinancialLoanRow = {
   id: string; property_id: string; title: string; institution: string; contract_number: string | null
   start_date: string | null; first_due_date: string; expected_end_date: string | null
@@ -227,6 +227,18 @@ export interface Database {
       [_ in never]: never
     }
     Functions: {
+      replace_property_financial_snapshot_v2: {
+        Args: {
+          p_property_id: string
+          p_expected_revision: number
+          p_operation_id: string
+          p_loans: Json
+          p_installments: Json
+          p_commitments: Json
+          p_transactions: Json
+        }
+        Returns: number
+      }
       replace_property_financial_snapshot: {
         Args: {
           p_property_id: string

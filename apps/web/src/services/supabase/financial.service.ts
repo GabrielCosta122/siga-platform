@@ -110,12 +110,26 @@ const transactionPayload = (item: FinancialTransaction) => ({
   maintenance_id: item.maintenanceId, created_at: item.createdAt, updated_at: item.updatedAt,
 })
 
-export async function saveFinancialSnapshot(propertyIdInput: string, input: FinancialSnapshotInput, expectedUserId?: string): Promise<number> {
+export async function saveFinancialSnapshot(
+  propertyIdInput: string,
+  input: FinancialSnapshotInput,
+  expectedRevision: number,
+  operationId: string,
+  expectedUserId?: string,
+): Promise<number> {
   const propertyId = validatePropertyId(propertyIdInput)
+  if (!Number.isSafeInteger(expectedRevision) || expectedRevision < 0) {
+    throw new SupabaseServiceError('invalid-input', 'A revisão financeira local é inválida.')
+  }
+  if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(operationId)) {
+    throw new SupabaseServiceError('invalid-input', 'A operação financeira local é inválida.')
+  }
   try {
     const { client } = await requireUserClient(expectedUserId)
-    const { data, error } = await client.rpc('replace_property_financial_snapshot', {
+    const { data, error } = await client.rpc('replace_property_financial_snapshot_v2', {
       p_property_id: propertyId,
+      p_expected_revision: expectedRevision,
+      p_operation_id: operationId,
       p_loans: input.loans.map(loanPayload) as Json,
       p_installments: input.installments.map(installmentPayload) as Json,
       p_commitments: input.commitments.map(commitmentPayload) as Json,
@@ -124,5 +138,11 @@ export async function saveFinancialSnapshot(propertyIdInput: string, input: Fina
     if (error) throw error
     if (typeof data !== 'number') throw new SupabaseServiceError('unknown', 'O servidor não confirmou a sincronização financeira.')
     return data
-  } catch (error) { throw toSupabaseServiceError(error, 'Não foi possível sincronizar os dados financeiros.') }
+  } catch (error) {
+    if (typeof error === 'object' && error !== null && 'message' in error
+      && String(error.message).includes('finance_revision_conflict')) {
+      throw new SupabaseServiceError('conflict', 'Existem alterações financeiras mais recentes no servidor.', { cause: error })
+    }
+    throw toSupabaseServiceError(error, 'Não foi possível sincronizar os dados financeiros.')
+  }
 }
